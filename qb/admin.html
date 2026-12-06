@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin - Add Questions with AI</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .drop { border: 2px dashed var(--border); border-radius: 12px; padding: 22px; text-align: center; margin-top: 8px; }
+    .drop input { color: var(--muted); }
+    .log { margin-top: 18px; display: grid; gap: 8px; }
+    .log .row { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: .92rem; }
+    .row.ok { border-color: var(--ok); } .row.bad { border-color: var(--bad); }
+    input[type=password] { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 1rem; }
+    .top { display: flex; justify-content: space-between; align-items: center; }
+    .top a { color: var(--muted); font-size: .9rem; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main class="card">
+
+    <!-- Login -->
+    <section id="loginBox" hidden>
+      <h1>Admin Login</h1>
+      <form id="loginForm">
+        <label for="password">Password</label>
+        <input type="password" id="password" required autofocus>
+        <p id="loginError" class="feedback bad" hidden></p>
+        <button class="btn" type="submit">Login</button>
+      </form>
+    </section>
+
+    <!-- Upload -->
+    <section id="adminBox" hidden>
+      <div class="top">
+        <h1>Add Questions (AI)</h1>
+        <a id="logoutLink">Logout</a>
+      </div>
+      <p class="muted">Upload images that contain questions. The AI extracts them and saves them directly to the database.</p>
+
+      <form id="uploadForm">
+        <label for="spec">Specialization</label>
+        <select id="spec" required>
+          <option value="">-- Select --</option>
+        </select>
+
+        <label for="year">Academic Year</label>
+        <select id="year" required>
+          <option value="">-- Select --</option>
+          <option value="1">Year 1</option>
+          <option value="2">Year 2</option>
+          <option value="3">Year 3</option>
+          <option value="4">Year 4</option>
+        </select>
+
+        <label for="subject">Subject</label>
+        <select id="subject" required disabled>
+          <option value="">-- Select specialization and year first --</option>
+        </select>
+
+        <label>Images (JPG / PNG / WEBP / GIF, max 5MB each)</label>
+        <div class="drop">
+          <input type="file" id="images" accept="image/jpeg,image/png,image/webp,image/gif" multiple required>
+        </div>
+
+        <button class="btn" type="submit" id="goBtn">Extract &amp; Save</button>
+      </form>
+
+      <div class="log" id="log"></div>
+      <p class="muted" style="margin-top:18px"><a href="index.html" style="color:var(--primary)">← Back to Question Bank</a></p>
+    </section>
+
+  </main>
+
+  <script src="admin.js"></script>
+</body>
+</html>

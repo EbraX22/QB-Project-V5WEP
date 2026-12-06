@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Questions</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="card">
+    <div id="emptyBox" hidden>
+      <h1>No questions yet</h1>
+      <p class="muted">There are no questions for this subject and year.</p>
+      <a class="btn" href="index.html">Back</a>
+    </div>
+
+    <div id="quizBox" hidden>
+      <div class="progress-wrap"><div class="progress" id="progress"></div></div>
+      <p class="muted" id="counter"></p>
+
+      <h2 id="questionText"></h2>
+      <div id="choices" class="choices"></div>
+
+      <p id="feedback" class="feedback" hidden></p>
+
+      <div class="actions">
+        <button class="btn" id="submitBtn" disabled>Submit</button>
+        <button class="btn secondary" id="nextBtn" hidden>Next</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="quiz.js"></script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Question Bank</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="card">
+    <h1>Question Bank</h1>
+    <p class="muted">Choose your specialization, year and subject to start practicing.</p>
+
+    <form action="quiz.html" method="get" id="selectForm">
+      <label for="spec">Specialization</label>
+      <select id="spec" required>
+        <option value="">Loading...</option>
+      </select>
+
+      <label for="year">Academic Year</label>
+      <select id="year" name="year" required>
+        <option value="">-- Select --</option>
+        <option value="1">Year 1</option>
+        <option value="2">Year 2</option>
+        <option value="3">Year 3</option>
+        <option value="4">Year 4</option>
+      </select>
+
+      <label for="subject">Subject</label>
+      <select id="subject" name="subject" required disabled>
+        <option value="">-- Select specialization and year first --</option>
+      </select>
+
+      <button type="submit" class="btn">Start</button>
+    </form>
+    <p id="error" class="feedback bad" hidden></p>
+  </main>
+
+  <script src="index.js"></script>
+</body>
+</html>
