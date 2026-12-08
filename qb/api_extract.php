@@ -28,22 +28,22 @@ if (!$chk->fetchColumn()) {
 }
 
 // ---------- 2) Validate the uploaded image (kept in memory only, never saved to disk) ----------
-$f = $_FILES['image'] ?? null;
+$f = $_FILES['file'] ?? ($_FILES['image'] ?? null);
 if (!$f || $f['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name'])) {
     json_out(['error' => 'Upload failed'], 400);
 }
 if ($f['size'] > MAX_IMAGE_BYTES) {
-    json_out(['error' => 'Image is larger than 5MB'], 400);
+        json_out(['error' => 'File is larger than 20MB'], 400);
 }
 $mime = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']);
-if (!in_array($mime, ALLOWED_MIME, true) || @getimagesize($f['tmp_name']) === false) {
-    json_out(['error' => 'Only JPG, PNG, WEBP or GIF images are allowed'], 400);
+if (!in_array($mime, ALLOWED_MIME, true) || ($mime !== 'application/pdf' && getimagesize($f['tmp_name']) === false)) {
+    json_out(['error' => 'Only JPG, PNG, WEBP, GIF or PDF files are allowed'], 400);
 }
 $imageData = base64_encode(file_get_contents($f['tmp_name']));
 
 // ---------- 3) Ask the AI to extract structured questions ----------
 $prompt = <<<TXT
-The image contains exam questions. Extract every question using the save_questions tool.
+The attached file (image or PDF) contains exam questions. Extract every question and return valid JSON matching the schema.
 Rules:
 - Copy the question and choice text exactly as written, in the original language. Do not translate, fix or invent anything.
 - type is "tf" for True/False questions (choices must be ["True","False"]), otherwise "mcq".
@@ -56,50 +56,50 @@ Rules:
 TXT;
 
 $payload = [
-    'model'      => AI_MODEL,
-    'max_tokens' => 4096,
-    'tools'      => [[
-        'name'         => 'save_questions',
-        'description'  => 'Save the questions extracted from the image.',
-        'input_schema' => [
-            'type'       => 'object',
-            'properties' => [
-                'questions' => [
-                    'type'  => 'array',
-                    'items' => [
-                        'type'       => 'object',
-                        'properties' => [
-                            'text'          => ['type' => 'string'],
-                            'type'          => ['type' => 'string', 'enum' => ['mcq', 'tf']],
-                            'choices'       => ['type' => 'array', 'items' => ['type' => 'string']],
-                            'correct_index' => ['type' => ['integer', 'null']],
-                        ],
-                        'required' => ['text', 'type', 'choices', 'correct_index'],
+    'contents' => [
+        [
+            'role' => 'user',
+            'parts' => [
+                ['text' => $prompt],
+                [
+                    'inline_data' => [
+                        'mime_type' => $mime,
+                        'data' => $imageData,
                     ],
                 ],
             ],
-            'required' => ['questions'],
         ],
-    ]],
-    'tool_choice' => ['type' => 'tool', 'name' => 'save_questions'],
-    'messages'    => [[
-        'role'    => 'user',
-        'content' => [
-            ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $mime, 'data' => $imageData]],
-            ['type' => 'text', 'text' => $prompt],
-        ],
-    ]],
-];
-
-$ch = curl_init(AI_API_URL);
+    ],
+    'generationConfig' => [
+        'temperature' => 0.1,
+        'maxOutputTokens' => 8192,
+        'responseMimeType' => 'application/json',
+        'responseSchema' => [
+            'type' => 'OBJECT',
+            'properties' => [
+                'questions' => [
+                    'type' => 'ARRAY',
+                    'items' => [
+                        'type' => 'OBJECT',
+                        'properties' => [
+                            'text' => ['type' => 'STRING'],
+                            'type' => ['type' => 'STRING', 'enum' => ['mcq', 'tf']],
+                            'choices' => [
+                                'type' => 'ARRAY',
+                                'items' => ['type' => 'STRING'],
+                            ],
+                            'correct_index' => ['type' => 'INTEGER', 'nullable' => true],
+                        ],
+                        'required' => ['text', 'type', 'choices', 'correct_index'],
+                    ],
+         $ch = curl_init(AI_API_URL);
 curl_setopt_array($ch, [
     CURLOPT_POST           => true,
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_TIMEOUT        => 120,
     CURLOPT_HTTPHEADER     => [
-        'content-type: application/json',
-        'x-api-key: ' . AI_API_KEY,
-        'anthropic-version: 2023-06-01',
+        'Content-Type: application/json',
+'x-goog-api-key: ' . AI_API_KEY,
     ],
     CURLOPT_POSTFIELDS     => json_encode($payload),
 ]);
@@ -115,18 +115,22 @@ if ($raw === false || $http !== 200) {
 }
 
 $resp = json_decode($raw, true);
-$items = null;
-foreach (($resp['content'] ?? []) as $block) {
-    if (($block['type'] ?? '') === 'tool_use' && ($block['name'] ?? '') === 'save_questions') {
-        $items = $block['input']['questions'] ?? null;
-        break;
+$parts = $resp['candidates'][0]['content']['parts'] ?? [];
+$jsonText = '';
+foreach ($parts as $part) {
+    if (isset($part['text']) && is_string($part['text'])) {
+        $jsonText .= $part['text'];
     }
 }
+$decoded = $jsonText !== '' ? json_decode($jsonText, true) : null;
+$items = (is_array($decoded) && isset($decoded['questions']) && is_array($decoded['questions']))
+    ? $decoded['questions']
+    : null;
+$finishReason = $resp['candidates'][0]['finishReason'] ?? '';
+$truncated = ($finishReason === 'MAX_TOKENS');
 if (!is_array($items)) {
-    json_out(['error' => 'AI returned an unexpected response'], 502);
+    json_out(['error' => $truncated ? 'Response was cut off (max tokens), try a smaller file' : 'AI returned an unexpected response'], 502);
 }
-$truncated = (($resp['stop_reason'] ?? '') === 'max_tokens');
-
 // ---------- 4) Validate EVERYTHING the AI returned (treat it as untrusted input) ----------
 $clean = [];
 $invalid = 0;
@@ -187,7 +191,7 @@ try {
 }
 
 json_out([
-    'found'     => count($items),
+    'found'     => count($clean),
     'saved'     => $saved,      // approved, visible to students
     'pending'   => $pending,    // saved but hidden (no correct answer in image, or AUTO_APPROVE=false)
     'duplicates'=> $dupes,
